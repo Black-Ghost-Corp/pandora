@@ -1,0 +1,35 @@
+PANDORA
+An AI chat that runs on your own computer, with no internet.
+The app's screens are in Portuguese for now. The words you need are below.
+
+BEFORE THE FIRST TIME
+If the "modelos" (models) folder is empty, the AI file is missing. Download a
+model and copy it there. The links are in step 3 of this guide:
+https://github.com/Black-Ghost-Corp/pandora#readme
+
+HOW TO USE IT
+1. Open Pandora.exe, in this folder. Windows may show it as just "Pandora".
+2. The chat opens in a browser window. The model takes a while to load from the
+   USB stick; you can start typing right away.
+3. To quit, click "Encerrar" (Quit) and only then remove the USB stick.
+
+Closed the chat by accident? Open Pandora.exe again.
+
+IF YOU SEE "WINDOWS PROTECTED YOUR PC"
+Pandora has no digital signature yet. If you downloaded it from the official page
+or trust whoever gave you this copy, click "More info" and then "Run anyway". If
+that option does not appear, Smart App Control is on in Windows 11 and Pandora
+will not open on that computer. Use another one.
+
+WHAT THE COMPUTER NEEDS
+Windows 10 or 11, 64-bit. A graphics card and 16 GB of RAM make it faster,
+but the smaller models also run without a graphics card.
+
+OTHER MODELS
+Copy any .gguf file into the "modelos" folder, then click the menu at the top of
+the chat to choose it.
+
+YOUR CHATS
+They are saved in the "dados" (data) folder, next to Pandora.exe, with no
+password. Anyone who has the stick can read them. To delete them all, quit
+Pandora and delete the "dados\conversas" folder.

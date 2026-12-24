@@ -1,0 +1,13 @@
+Microsoft Visual C++ Runtime
+msvcp140.dll, vcruntime140.dll, vcruntime140_1.dll (runtime\vulkan)
+
+Copyright (c) Microsoft Corporation. All rights reserved.
+
+These files are Microsoft "Distributable Code" from Visual Studio. They are
+included unmodified, only so that the engine can run on computers without the
+Visual C++ Redistributable. They are not covered by Pandora's Apache 2.0 license;
+Microsoft's terms apply: https://visualstudio.microsoft.com/license-terms/
+
+Estes arquivos são da Microsoft e vêm do Visual Studio, sem alteração, só para o
+motor abrir em computadores sem o Visual C++. Não estão sob a licença Apache 2.0
+da Pandora: valem os termos da Microsoft, no endereço acima.

@@ -1,0 +1,9 @@
+target/
+dist/
+
+# Gerados quando se monta ou abre a Pandora dentro do próprio repositório.
+/dados/
+/modelos/
+/runtime/
+*.gguf
+*.parcial

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0b0e">
+  <title>Pandora</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='.75' y='.75' width='22.5' height='22.5' rx='4' fill='%230a0b0e' stroke='%233b3f4a' stroke-width='1.2'/%3E%3Cpath d='M9.4 4.5v15M14.6 4.5v15M4.5 9.4h15M4.5 14.6h15' stroke='%23f2f3f5' stroke-width='1.6' stroke-linecap='round'/%3E%3Crect x='6.4' y='6.4' width='11.2' height='11.2' rx='2' fill='%23f2f3f5'/%3E%3Crect x='9.2' y='9.2' width='5.6' height='5.6' rx='1' fill='%2376d6e8'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body class="vazia">
+  <svg hidden>
+    <symbol id="i-lateral" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M9.5 4.5v15"/></symbol>
+    <symbol id="i-nova" viewBox="0 0 24 24"><path d="M12 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V12"/><path d="M18 3.9a1.6 1.6 0 0 1 2.2 2.2l-7.6 7.6-3 .8.8-3z"/></symbol>
+    <symbol id="i-busca" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m15.5 15.5 4.5 4.5"/></symbol>
+    <symbol id="i-mais" viewBox="0 0 24 24"><path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="2.6"/></symbol>
+    <symbol id="i-seta" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+    <symbol id="i-anterior" viewBox="0 0 24 24"><path d="m14 7-5 5 5 5"/></symbol>
+    <symbol id="i-proxima" viewBox="0 0 24 24"><path d="m10 7 5 5-5 5"/></symbol>
+    <symbol id="i-enviar" viewBox="0 0 24 24"><path d="M12 19V5.5M6 11l6-6 6 6"/></symbol>
+    <symbol id="i-parar" viewBox="0 0 24 24"><rect x="7.5" y="7.5" width="9" height="9" rx="1.5" fill="currentColor"/></symbol>
+    <symbol id="i-descer" viewBox="0 0 24 24"><path d="M12 5v13.5M6 13l6 6 6-6"/></symbol>
+    <symbol id="i-copiar" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></symbol>
+    <symbol id="i-certo" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-refazer" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9"/><path d="M19.5 4.5V9H15"/></symbol>
+    <symbol id="i-editar" viewBox="0 0 24 24"><path d="M16.2 4.8a2 2 0 0 1 3 3L8.5 18.5l-4 1 1-4z"/></symbol>
+    <symbol id="i-apagar" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7"/></symbol>
+    <symbol id="i-desligar" viewBox="0 0 24 24"><path d="M12 3.5V11M7 6.7a7.5 7.5 0 1 0 10 0"/></symbol>
+    <symbol id="i-modelos" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 3.5V7M14 3.5V7M10 17v3.5M14 17v3.5M3.5 10H7M3.5 14H7M17 10h3.5M17 14h3.5"/></symbol>
+    <symbol id="i-ideia" viewBox="0 0 24 24"><path d="M9.2 16.5c0-1.4-.6-2.2-1.4-3.1a5.7 5.7 0 1 1 8.4 0c-.8.9-1.4 1.7-1.4 3.1zM10 20h4"/></symbol>
+  </svg>
+
+  <!-- Edge e Chrome consultam a Microsoft e o Google sobre os campos de uma página,
+       para o preenchimento automático. Campos de um form de busca ficam de fora.
+       Os envios são tratados em app.js; nada vai para /search. -->
+  <form id="solto" action="/search" hidden></form>
+
+  <aside id="lateral" aria-label="Conversas">
+    <div class="lateral-topo">
+      <span class="marca">Pandora</span>
+      <button id="fechar-lateral" class="icone" type="button" aria-label="Fechar barra lateral" title="Fechar barra lateral"><svg class="i" aria-hidden="true"><use href="#i-lateral"/></svg></button>
+    </div>
+    <button id="nova" class="opcao" type="button"><svg class="i" aria-hidden="true"><use href="#i-nova"/></svg>Nova conversa</button>
+    <label class="opcao busca"><svg class="i" aria-hidden="true"><use href="#i-busca"/></svg><input id="busca" form="solto" type="search" placeholder="Buscar pelo título" aria-label="Buscar conversas pelo título" spellcheck="false" writingsuggestions="false" autocomplete="off"></label>
+    <nav id="guardadas" aria-label="Conversas salvas"></nav>
+    <div class="lateral-pe">
+      <button id="gerenciar" class="opcao" type="button"><svg class="i" aria-hidden="true"><use href="#i-modelos"/></svg>Modelos e computador</button>
+      <button id="encerrar" class="opcao" type="button"><svg class="i" aria-hidden="true"><use href="#i-desligar"/></svg>Encerrar</button>
+    </div>
+  </aside>
+  <div id="sombra"></div>
+
+  <main>
+    <header>
+      <button id="abrir-lateral" class="icone" type="button" aria-label="Abrir barra lateral" title="Abrir barra lateral"><svg class="i" aria-hidden="true"><use href="#i-lateral"/></svg></button>
+      <button id="nova-topo" class="icone" type="button" aria-label="Nova conversa" title="Nova conversa"><svg class="i" aria-hidden="true"><use href="#i-nova"/></svg></button>
+      <button id="modelo" type="button" popovertarget="menu-modelos" title="Trocar modelo">
+        <span id="modelo-nome">Conectando</span>
+        <span id="modelo-situacao"></span>
+        <svg class="i" aria-hidden="true"><use href="#i-seta"/></svg>
+      </button>
+      <div id="barra" role="progressbar" aria-label="Carregando modelo" aria-valuemin="0" aria-valuemax="100" hidden><i></i></div>
+    </header>
+
+    <div id="rolagem">
+      <div id="conversa" class="coluna"></div>
+    </div>
+
+    <div id="pe" class="coluna">
+      <div id="boas-vindas">
+        <h1 id="saudacao">No que posso ajudar?</h1>
+        <p id="apresenta"></p>
+      </div>
+      <button id="descer" class="icone" type="button" aria-label="Ir para o fim da conversa" title="Ir para o fim" hidden><svg class="i" aria-hidden="true"><use href="#i-descer"/></svg></button>
+      <div id="aviso" role="alert" hidden></div>
+      <form id="form" action="/search">
+        <textarea id="texto" rows="1" spellcheck="false" writingsuggestions="false" autocomplete="off" placeholder="Escreva sua mensagem" aria-label="Mensagem"></textarea>
+        <div class="controles">
+          <button id="raciocinio" class="pilula" type="button" aria-pressed="false" title="O modelo pensa antes de responder. Demora mais."><svg class="i" aria-hidden="true"><use href="#i-ideia"/></svg>Raciocinar</button>
+          <button id="enviar" type="submit" aria-label="Enviar" disabled><svg class="i" aria-hidden="true"><use href="#i-enviar"/></svg></button>
+        </div>
+      </form>
+      <div id="ideias"></div>
+    </div>
+  </main>
+
+  <div id="menu-modelos" class="menu" popover>
+    <div id="menu-lista"></div>
+    <hr>
+    <button id="ajustar" class="opcao" type="button"><svg class="i" aria-hidden="true"><use href="#i-modelos"/></svg>Adicionar ou ajustar modelos</button>
+  </div>
+
+  <div id="menu-conversa" class="menu" popover>
+    <button id="renomear" class="opcao" type="button"><svg class="i" aria-hidden="true"><use href="#i-editar"/></svg>Renomear</button>
+    <button id="apagar" class="opcao perigo" type="button"><svg class="i" aria-hidden="true"><use href="#i-apagar"/></svg><span>Apagar</span></button>
+  </div>
+
+  <dialog id="modelos" aria-labelledby="modelos-titulo">
+    <div class="cabeca">
+      <h2 id="modelos-titulo">Modelos e computador</h2>
+      <button id="fechar" type="button">Fechar</button>
+    </div>
+    <p id="resumo" class="fraco"></p>
+    <div id="legenda"></div>
+    <ul id="lista"></ul>
+    <p class="fraco">A sugestão é só uma dica. Você pode carregar qualquer modelo, mesmo os que não cabem bem.</p>
+
+    <details id="ajustes">
+      <summary>Ajustes de carregamento</summary>
+      <div class="campos">
+        <label>Contexto (tokens)
+          <input id="contexto" form="solto" type="number" min="256" step="256" placeholder="automático">
+        </label>
+        <label>Processamento
+          <select id="processamento" form="solto">
+            <option value="auto">Automático</option>
+            <option value="gpu">Placa de vídeo, inclusive integrada</option>
+            <option value="cpu">Só o processador</option>
+          </select>
+        </label>
+        <label class="largo">Opções extras do llama-server
+          <input id="extras" form="solto" type="text" spellcheck="false" writingsuggestions="false" autocomplete="off" placeholder="--temp 0.7 --top-p 0.9">
+        </label>
+      </div>
+      <p class="fraco">Valem para o próximo modelo que você carregar.</p>
+    </details>
+
+    <section class="adicionar">
+      <h3>Colocar outro modelo</h3>
+      <p>Copie qualquer arquivo <code>.gguf</code> para a pasta de modelos. Ele aparece aqui em seguida.</p>
+      <div class="lado">
+        <button id="pasta" type="button">Abrir pasta de modelos</button>
+        <button id="atualizar" type="button">Atualizar lista</button>
+      </div>
+      <form id="form-externo" class="lado" action="/search">
+        <input id="externo" type="text" spellcheck="false" writingsuggestions="false" autocomplete="off" aria-label="Caminho de um arquivo gguf neste computador" placeholder="Ou cole o caminho de um .gguf deste computador">
+        <button type="submit">Carregar</button>
+      </form>
+      <p id="disco" class="fraco"></p>
+      <div id="baixar"></div>
+    </section>
+  </dialog>
+
+  <p id="anuncio" class="so-leitor" aria-live="polite"></p>
+
+  <script src="markdown.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
