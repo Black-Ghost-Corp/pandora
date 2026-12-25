@@ -14,7 +14,7 @@ fn main() {
         .set_icon("ui/icone.ico")
         .set("ProductName", "Pandora")
         .set("FileDescription", "Pandora")
-        .set("LegalCopyright", "Licença Apache 2.0")
+        .set("LegalCopyright", "Apache License 2.0")
         .compile()
         .expect("o rc.exe do SDK do Windows não conseguiu gravar o ícone");
 }

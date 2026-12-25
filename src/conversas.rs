@@ -1,5 +1,6 @@
 //! Conversas guardadas no pendrive, um arquivo JSON legível para cada uma.
 
+use crate::idioma::frase;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::fs::{self, File};
@@ -94,7 +95,7 @@ impl Conversas {
                     Ok(r) => (Some(r.titulo), r.alterada),
                     Err(e) if danificado(&e) => (None, 0),
                     // Ocupado por outro programa, por exemplo: não é motivo para apagar.
-                    Err(_) => (Some("Não consegui ler agora".into()), 0),
+                    Err(_) => (Some(frase!("Não consegui ler agora", "Chat unavailable right now")), 0),
                 };
                 Some(Item { id, titulo, alterada })
             })

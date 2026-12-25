@@ -22,6 +22,7 @@ mod so {
     use std::process::Child;
     use std::sync::atomic::{AtomicPtr, Ordering};
     use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE, WAIT_ABANDONED, WAIT_OBJECT_0};
+    use windows_sys::Win32::Globalization::GetUserDefaultUILanguage;
     use windows_sys::Win32::Storage::FileSystem::{GetDiskFreeSpaceExW, GetVolumeInformationW, GetVolumePathNameW};
     use windows_sys::Win32::System::Console::{AttachConsole, ATTACH_PARENT_PROCESS};
     use windows_sys::Win32::System::JobObjects::*;
@@ -45,6 +46,14 @@ mod so {
     pub fn preparar_console() {
         // SAFETY: chamada sem ponteiros.
         unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
+    }
+
+    /// A língua em que o Windows aparece. Sem versão nossa, vale o inglês.
+    pub fn idioma() -> &'static str {
+        // SAFETY: chamada sem ponteiros.
+        let lingua = unsafe { GetUserDefaultUILanguage() };
+        // Os 10 primeiros bits são a língua, sem o país: 0x16 é o português.
+        if lingua & 0x3ff == 0x16 { "pt" } else { "en" }
     }
 
     pub fn avisar(texto: &str) {
@@ -219,6 +228,11 @@ mod so {
     pub const MOTOR: &str = "llama-server";
 
     pub fn preparar_console() {}
+
+    pub fn idioma() -> &'static str {
+        let definida = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|v| std::env::var(v).ok().filter(|l| !l.is_empty()));
+        if definida.is_some_and(|l| l.starts_with("pt")) { "pt" } else { "en" }
+    }
 
     /// O texto já saiu no terminal.
     pub fn avisar(_: &str) {}

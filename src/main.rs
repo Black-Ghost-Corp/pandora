@@ -9,11 +9,13 @@ mod conversas;
 mod gguf;
 mod hardware;
 mod http;
+mod idioma;
 mod modelos;
 mod motor;
 mod plataforma;
 mod web;
 
+use idioma::frase;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -31,10 +33,11 @@ struct Opcoes {
 
 fn main() {
     plataforma::preparar_console();
+    idioma::usar(plataforma::idioma());
     // Com --sem-navegador, quem lê é um terminal ou um script.
     let com_janela = !std::env::args().any(|a| a == SEM_NAVEGADOR);
     if com_janela {
-        std::panic::set_hook(Box::new(|p| plataforma::avisar(&format!("A Pandora encontrou um erro e vai fechar.\n\n{p}"))));
+        std::panic::set_hook(Box::new(|p| plataforma::avisar(&frase!("A Pandora encontrou um erro e vai fechar.\n\n{p}", "Pandora ran into an error and will close.\n\n{p}"))));
     }
     if let Err(e) = executar() {
         eprintln!("\n  {e}\n");
@@ -55,9 +58,12 @@ fn opcoes() -> Result<Opcoes, String> {
     while let Some(a) = args.next() {
         match a.as_str() {
             // Absoluta: o motor roda a partir da pasta dele.
-            "--raiz" => o.raiz = std::path::absolute(args.next().ok_or("--raiz precisa de uma pasta")?).map_err(|e| e.to_string())?,
+            "--raiz" => o.raiz = std::path::absolute(args.next().ok_or_else(|| frase!("--raiz precisa de uma pasta", "--raiz needs a folder"))?).map_err(|e| e.to_string())?,
             SEM_NAVEGADOR => o.navegador = false,
-            _ => return Err(format!("Opção desconhecida: {a}\nUse --raiz <pasta> ou --sem-navegador.")),
+            _ => return Err(frase!(
+                "Opção desconhecida: {a}\nUse --raiz <pasta> ou --sem-navegador.",
+                "Unknown option: {a}\nUse --raiz <folder> or --sem-navegador."
+            )),
         }
     }
     Ok(o)
@@ -68,33 +74,42 @@ fn executar() -> Result<(), String> {
     if !plataforma::unico() {
         return Ok(()); // a outra cópia abre a janela
     }
-    let executavel = achar_motor(&o.raiz)
-        .ok_or_else(|| format!("Não encontrei o motor em {}.\nCopie também a pasta \"runtime\", que fica ao lado do Pandora.exe.", o.raiz.join("runtime").display()))?;
+    let config = web::Config::abrir(&o.raiz);
+    let executavel = achar_motor(&o.raiz).ok_or_else(|| {
+        frase!(
+            "Não encontrei o motor em {}.\nCopie também a pasta \"runtime\", que fica ao lado do Pandora.exe.",
+            "Engine not found in {}.\nCopy the \"runtime\" folder too. It must be next to Pandora.exe.",
+            o.raiz.join("runtime").display()
+        )
+    })?;
 
     println!("\n  Pandora\n");
     let hw = hardware::Hardware::detectar();
-    println!("  Processador  {} ({} threads)", hw.cpu, hw.nucleos);
-    println!("  Memória      {:.0} GB, {:.1} GB livres", gib(hw.ram_total).ceil(), gib(hw.ram_livre));
+    println!("{}", frase!("  Processador  {} ({} threads)", "  Processor    {} ({} threads)", hw.cpu, hw.nucleos));
+    println!("{}", frase!("  Memória      {:.0} GB, {:.1} GB livres", "  Memory       {:.0} GB, {:.1} GB free", gib(hw.ram_total).ceil(), gib(hw.ram_livre)));
     for g in &hw.gpus {
-        let tipo = if g.dedicada { "" } else { " (integrada)" };
-        println!("  Vídeo        {}{tipo}, {:.1} GB", g.nome, gib(g.vram_total));
+        let tipo = if g.dedicada { String::new() } else { frase!(" (integrada)", " (integrated)") };
+        println!("{}", frase!("  Vídeo        {}{tipo}, {:.1} GB", "  Graphics     {}{tipo}, {:.1} GB", g.nome, gib(g.vram_total)));
     }
     if hw.gpus.is_empty() {
-        println!("  Vídeo        nenhuma placa compatível; vou usar o processador");
+        println!("{}", frase!("  Vídeo        nenhuma placa compatível; vou usar o processador", "  Graphics     no compatible card; using the processor"));
     }
 
     let chave = sortear()?;
     let motor = motor::Motor::novo(executavel, o.raiz.join("dados"), sortear()?);
     let servidor = std::net::TcpListener::bind(("127.0.0.1", 0)).map_err(|e| e.to_string())?;
     let porta = servidor.local_addr().map_err(|e| e.to_string())?.port();
-    let app = web::App::novo(o.raiz.clone(), hw, motor, chave, porta);
+    let app = web::App::novo(o.raiz.clone(), config, hw, motor, chave, porta);
 
     match app.carregar_inicial() {
-        Some(nome) => println!("\n  Carregando   {nome}"),
-        None => println!("\n  Nenhum modelo na pasta 'modelos'. A janela explica como colocar um."),
+        Some(nome) => println!("{}", frase!("\n  Carregando   {nome}", "\n  Loading      {nome}")),
+        None => println!("{}", frase!(
+            "\n  Nenhum modelo na pasta 'modelos'. A janela explica como colocar um.",
+            "\n  No model in the 'modelos' folder. The window explains how to add one."
+        )),
     }
     if !o.navegador {
-        println!("  Endereço     {}", app.url());
+        println!("{}", frase!("  Endereço     {}", "  Address      {}", app.url()));
     } else {
         abrir_chat(&app);
     }
@@ -130,7 +145,10 @@ fn abrir_chat(app: &Arc<web::App>) {
     if !plataforma::abrir_navegador(&url) {
         // Em outra thread: o servidor precisa atender enquanto a caixa está aberta.
         std::thread::spawn(move || {
-            plataforma::avisar(&format!("Não consegui abrir o navegador. Copie este endereço para ele:\n\n{url}"))
+            plataforma::avisar(&frase!(
+                "Não consegui abrir o navegador. Copie este endereço para ele:\n\n{url}",
+                "Couldn't open the browser. Copy this address into it:\n\n{url}"
+            ))
         });
     }
 }

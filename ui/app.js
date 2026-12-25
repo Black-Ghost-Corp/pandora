@@ -102,26 +102,30 @@ function botaoCopiar(texto, rotulo, rico) {
         await navigator.clipboard.write([new ClipboardItem({ ...parte('text/plain', texto()), ...parte('text/html', c.innerHTML) })]);
       } else await navigator.clipboard.writeText(texto());
     } catch {
-      return avisar('O navegador não deixou copiar. Selecione o texto e use Ctrl+C.', null, true);
+      return avisar('O navegador não deixou copiar. Selecione o texto e use Ctrl+C.', { leve: true });
     }
     trocarIcone(b, 'certo');
-    anunciar('Copiado');
+    anunciar(frase('Copiado'));
     setTimeout(() => trocarIcone(b, 'copiar'), 1500);
   });
   return b;
 }
 
-const numero = (n, casas = 1) => n.toLocaleString('pt-BR', { maximumFractionDigits: casas });
+const numero = (n, casas = 1) => n.toLocaleString(regiao(), { maximumFractionDigits: casas });
 const gb = (b) => numero(b / GB) + ' GB';
 const gib = (b) => numero(b / 2 ** 30) + ' GB';
 const anunciar = (texto) => { $('anuncio').textContent = texto; };
 
-function avisar(texto, detalhe, leve) {
+let ultimoAviso = [];
+
+/** `texto` é uma frase de idioma.js; os valores dela vão junto das opções. */
+function avisar(texto, opcoes = {}) {
+  ultimoAviso = [texto, opcoes];
   const a = $('aviso');
   a.hidden = !texto;
-  a.className = leve ? 'leve' : '';
-  a.replaceChildren(texto || '');
-  if (detalhe) a.append(el('code', '', detalhe));
+  a.className = opcoes.leve ? 'leve' : '';
+  a.replaceChildren(texto ? frase(texto, opcoes) : '');
+  if (opcoes.detalhe) a.append(el('code', '', opcoes.detalhe));
 }
 
 /* ---------- Estado do motor ---------- */
@@ -146,7 +150,7 @@ async function acompanhar() {
     } catch { /* o launcher fechou ou reiniciou */ }
     if (encerrada) return;
     if (falhas === 2) {
-      receber({ fase: 'erro', nome: 'Desconectado' });
+      receber({ fase: 'erro' });
       avisar('A Pandora foi fechada. Abra de novo pelo pendrive para continuar.');
     }
     // Segue tentando: depois de o PC dormir, a ligação volta sozinha.
@@ -158,41 +162,50 @@ async function acompanhar() {
 function restante({ progresso: p, segundos: s }) {
   if (!(p > 0.04 && p < 0.94 && s > 4)) return '';
   const falta = (s * (0.95 - p)) / p;
-  return falta < 50 ? `faltam ${Math.ceil(falta / 10) * 10} s` : `${falta < 90 ? 'falta' : 'faltam'} ${Math.round(falta / 60)} min`;
+  if (falta < 50) return frase('faltam {n} s', { n: Math.ceil(falta / 10) * 10 });
+  return falta < 90 ? frase('falta {n} min', { n: 1 }) : frase('faltam {n} min', { n: Math.round(falta / 60) });
 }
 
 function andamento(novo) {
   const pct = Math.round((novo.progresso || 0) * 100);
   // Modelo lido sob demanda não informa quanto já leu.
-  if (pct < 2 && novo.segundos > 10) return `carregando há ${numero(novo.segundos, 0)} s`;
+  if (pct < 2 && novo.segundos > 10) return frase('carregando há {s} s', { s: numero(novo.segundos, 0) });
   const falta = restante(novo);
-  return falta ? `${pct}%, ${falta}` : `carregando ${pct}%`;
+  return falta ? `${pct}%, ${falta}` : frase('carregando {pct}%', { pct });
+}
+
+/** O modelo chegou a abrir e parou depois? */
+const caiu = () => estado.fase === 'erro' && estado.progresso === 1;
+
+function desenharEstado() {
+  const { fase, id, nome, progresso } = estado;
+  const pct = Math.round((progresso || 0) * 100);
+  $('barra').hidden = fase !== 'carregando';
+  $('barra').firstElementChild.style.width = pct + '%';
+  $('barra').setAttribute('aria-valuenow', pct);
+  $('modelo-nome').textContent = nome ? nomeCurto(estado) : fase === 'erro' ? frase('Desconectado') : frase('Escolher modelo');
+  $('modelo-situacao').textContent = fase === 'carregando' ? andamento(estado)
+    : fase !== 'erro' || !id ? '' : caiu() ? frase('parou') : frase('não abriu');
+  $('texto').placeholder = fase === 'carregando' ? frase('Carregando, já pode escrever') : frase('Escreva sua mensagem');
+  atualizarEnvio();
 }
 
 function receber(novo) {
   const antes = estado;
   estado = novo;
-  const caiu = novo.fase === 'erro' && novo.progresso === 1; // chegou a abrir e parou depois
-  const pct = Math.round((novo.progresso || 0) * 100);
-  $('barra').hidden = novo.fase !== 'carregando';
-  $('barra').firstElementChild.style.width = pct + '%';
-  $('barra').setAttribute('aria-valuenow', pct);
-  $('modelo-nome').textContent = novo.nome ? nomeCurto(novo) : 'Escolher modelo';
-  $('modelo-situacao').textContent = { carregando: andamento(novo), erro: !novo.id ? '' : caiu ? 'parou' : 'não abriu' }[novo.fase] || '';
-  $('texto').placeholder = novo.fase === 'carregando' ? 'Carregando, já pode escrever' : 'Escreva sua mensagem';
-  atualizarEnvio();
+  desenharEstado();
 
   if (novo.fase === antes.fase && novo.id === antes.id && novo.compativel === antes.compativel) return;
-  if (caiu) {
-    avisar('O modelo parou de funcionar. Carregue de novo, clicando no nome dele no topo. O motor informou:', novo.detalhe);
+  if (caiu()) {
+    avisar('O modelo parou de funcionar. Carregue de novo, clicando no nome dele no topo. O motor informou:', { detalhe: novo.detalhe });
   } else if (novo.fase === 'erro' && novo.id) {
-    avisar('Este modelo não abriu, nem no modo compatível. Tente um contexto menor em "Modelos e computador" ou escolha outro. O motor informou:', novo.detalhe);
+    avisar('Este modelo não abriu, nem no modo compatível. Tente um contexto menor em "Modelos e computador" ou escolha outro. O motor informou:', { detalhe: novo.detalhe });
   } else if (novo.compativel) {
-    avisar('O carregamento normal falhou, então estou usando o modo compatível: só o processador, mais lento.', null, true);
+    avisar('O carregamento normal falhou, então estou usando o modo compatível: só o processador, mais lento.', { leve: true });
   } else {
     avisar(null);
   }
-  if (novo.fase === 'pronto') anunciar('Modelo pronto');
+  if (novo.fase === 'pronto') anunciar(frase('Modelo pronto'));
   desenharBoasVindas();
   desenharModelos();
 }
@@ -250,27 +263,28 @@ function regua(ajuste) {
 }
 
 function ritmo(a) {
-  const como = a.tokens_s >= 30 ? 'rápido' : a.tokens_s >= 15 ? 'em bom ritmo' : a.tokens_s >= 5 ? 'devagar' : 'bem devagar';
-  return 'e deve responder ' + como;
+  if (a.tokens_s >= 30) return frase('e deve responder rápido.');
+  if (a.tokens_s >= 15) return frase('e deve responder em bom ritmo.');
+  return a.tokens_s >= 5 ? frase('e deve responder devagar.') : frase('e deve responder bem devagar.');
 }
 
 function explicar(a) {
   return {
-    gpu: 'Cabe inteiro na placa de vídeo',
-    dividido: 'Divide entre a placa e a RAM',
-    ram: 'Roda no processador',
-    excede: 'É maior que a memória livre, então lê do disco',
-  }[a.onde] + ` ${ritmo(a)}.`;
+    gpu: frase('Cabe inteiro na placa de vídeo'),
+    dividido: frase('Divide entre a placa e a RAM'),
+    ram: frase('Roda no processador'),
+    excede: frase('É maior que a memória livre, então lê do disco'),
+  }[a.onde] + ' ' + ritmo(a);
 }
 
 /** Depois de carregado, vale onde o modelo ficou de fato, não a estimativa. */
 function situacao(m) {
   if (m.id !== estado.id || estado.fase !== 'pronto' || !estado.camadas) {
-    return m.completo ? explicar(m.ajuste) : 'Parece incompleto: falta uma parte ou o arquivo não pôde ser lido.';
+    return m.completo ? explicar(m.ajuste) : frase('Parece incompleto: falta uma parte ou o arquivo não pôde ser lido.');
   }
   const [na, total] = estado.camadas;
-  if (na === 0) return 'Está rodando só no processador.';
-  return na >= total ? 'Está rodando na placa de vídeo.' : `Está rodando com ${na} de ${total} camadas na placa de vídeo.`;
+  if (na === 0) return frase('Está rodando só no processador.');
+  return na >= total ? frase('Está rodando na placa de vídeo.') : frase('Está rodando com {na} de {total} camadas na placa de vídeo.', { na, total });
 }
 
 function desenharBoasVindas() {
@@ -279,27 +293,27 @@ function desenharBoasVindas() {
   const { modelos, sugerido } = inventario;
   const atual = modelos.find((m) => m.id === estado.id);
   const dica = modelos.find((m) => m.id === sugerido);
-  $('saudacao').textContent = modelos.length ? 'No que posso ajudar?' : 'Falta colocar um modelo';
+  $('saudacao').textContent = modelos.length ? frase('No que posso ajudar?') : frase('Falta colocar um modelo');
   $('ideias').hidden = !modelos.length;
 
   const p = $('apresenta');
   if (!modelos.length) {
-    p.replaceChildren('Copie um arquivo .gguf para o pendrive e comece a conversar. ', botao('', 'Ver qual combina com este computador', abrirModelos));
+    p.replaceChildren(frase('Copie um arquivo .gguf para o pendrive e comece a conversar.'), ' ', botao('', frase('Ver qual combina com este computador'), abrirModelos));
   } else if (!atual || estado.fase === 'erro') {
     p.replaceChildren();
   } else if (estado.fase === 'carregando') {
-    p.replaceChildren(`Carregando o ${nomeCurto(atual)}. Em pendrives lentos isso pode levar alguns minutos.`);
+    p.replaceChildren(frase('Carregando o {nome}. Em pendrives lentos isso pode levar alguns minutos.', { nome: nomeCurto(atual) }));
   } else if (!dica || atual.id === dica.id) {
-    p.replaceChildren(`Sugeri o ${nomeCurto(atual)} para este computador. ${situacao(atual)}`);
+    p.replaceChildren(frase('Sugeri o {nome} para este computador.', { nome: nomeCurto(atual) }), ' ', situacao(atual));
   } else {
-    p.replaceChildren(`Usando o ${nomeCurto(atual)}, escolhido por você. `, botao('', `Usar a sugestão, ${nomeCurto(dica)}`, () => escolher(dica.id)));
+    p.replaceChildren(frase('Usando o {nome}, escolhido por você.', { nome: nomeCurto(atual) }), ' ', botao('', frase('Usar a sugestão, {nome}', { nome: nomeCurto(dica) }), () => escolher(dica.id)));
   }
 }
 
 function desenharModelos() {
   if (!inventario) return;
   const { hardware: h, modelos, sugerido, baixar, catalogo, disco } = inventario;
-  const selo = (m) => (m.id === sugerido ? [el('span', 'selo', 'Sugerido')] : []);
+  const selo = (m) => (m.id === sugerido ? [el('span', 'selo', frase('Sugerido'))] : []);
 
   // Menu rápido, no topo.
   const focado = $('menu-lista').contains(document.activeElement) && document.activeElement.title;
@@ -309,7 +323,7 @@ function desenharModelos() {
       if (!ativo(m)) escolher(m.id);
     });
     const texto = el('span', '', nomeCurto(m));
-    texto.append(...selo(m), el('span', 'fraco', comAjustes() && !ativo(m) && m.completo ? 'Vai abrir com os seus ajustes de carregamento.' : situacao(m)));
+    texto.append(...selo(m), el('span', 'fraco', comAjustes() && !ativo(m) && m.completo ? frase('Vai abrir com os seus ajustes de carregamento.') : situacao(m)));
     b.title = m.nome;
     b.append(texto);
     if (ativo(m)) {
@@ -317,53 +331,54 @@ function desenharModelos() {
       b.setAttribute('aria-current', 'true');
     }
     return b;
-  }) : [el('p', 'fraco', 'Nenhum modelo no pendrive ainda.')]));
+  }) : [el('p', 'fraco', frase('Nenhum modelo no pendrive ainda.'))]));
   if (focado) [...$('menu-lista').children].find((b) => b.title === focado)?.focus();
 
   // Janela completa.
-  const video = h.gpus.length ? h.gpus.map((g) => g.nome).join(' e ') : 'sem placa de vídeo compatível';
-  $('resumo').textContent = `${h.cpu}, ${video}.`;
+  const video = h.gpus.length ? new Intl.ListFormat(regiao()).format(h.gpus.map((g) => g.nome)) : frase('sem placa de vídeo compatível');
+  $('resumo').textContent = `${frase(h.cpu)}, ${video}.`;
   const memoria = (tipo, nome, valor) => {
     const s = el('span', tipo, nome + ' ');
     s.append(el('b', '', valor));
     return s;
   };
   $('legenda').replaceChildren(
-    ...(vramTotal() ? [memoria('vram', 'Memória da placa', gib(vramTotal()))] : []),
+    ...(vramTotal() ? [memoria('vram', frase('Memória da placa'), gib(vramTotal()))] : []),
     memoria('ram', 'RAM', gib(h.ram_total)),
   );
   $('lista').replaceChildren(...modelos.map((m) => {
     const li = el('li');
     const nome = el('div', 'nome', m.nome);
     nome.append(...selo(m));
-    const b = botao('', ativo(m) ? (estado.fase === 'pronto' ? 'Recarregar' : 'Recomeçar') : 'Carregar', () => escolher(m.id));
+    const b = botao('', !ativo(m) ? frase('Carregar') : estado.fase === 'pronto' ? frase('Recarregar') : frase('Recomeçar'), () => escolher(m.id));
     b.setAttribute('aria-label', `${b.textContent} ${m.nome}`);
-    const partes = [situacao(m), gb(m.tamanho) + '.', `Contexto ${numero(ativo(m) ? estado.contexto : m.contexto, 0)}` + (m.contexto_max ? ` de até ${numero(m.contexto_max, 0)} tokens.` : ' tokens.')];
-    if (!m.conversa) partes.push('Parece ser um modelo de busca, não de conversa.');
-    if (m.licenca) partes.push(`Licença ${m.licenca}.`);
-    if (m.externo) partes.push('Fora do pendrive.');
+    const contexto = { n: numero(ativo(m) ? estado.contexto : m.contexto, 0), max: numero(m.contexto_max, 0) };
+    const partes = [situacao(m), gb(m.tamanho) + '.', m.contexto_max ? frase('Contexto {n} de até {max} tokens.', contexto) : frase('Contexto {n} tokens.', contexto)];
+    if (!m.conversa) partes.push(frase('Parece ser um modelo de busca, não de conversa.'));
+    if (m.licenca) partes.push(frase('Licença {nome}.', { nome: m.licenca }));
+    if (m.externo) partes.push(frase('Fora do pendrive.'));
     li.append(nome, b, regua(m.ajuste), el('div', 'fraco', partes.join(' ')));
     return li;
   }));
 
-  const formato = disco.formato === 'FAT32' ? ' Está em FAT32, que não aceita arquivos acima de 4 GB; para modelos maiores, use exFAT.' : '';
-  $('disco').textContent = `${gb(disco.livre)} livres no disco do programa.${formato}`;
+  $('disco').textContent = frase('{tamanho} livres no disco do programa.', { tamanho: gb(disco.livre) })
+    + (disco.formato === 'FAT32' ? ' ' + frase('Está em FAT32, que não aceita arquivos acima de 4 GB; para modelos maiores, use exFAT.') : '');
 
   const caixa = $('baixar');
   caixa.replaceChildren();
   const alvo = baixar || (modelos.length ? null : catalogo[0]);
   if (alvo) {
     const base = modelos.find((m) => m.id === sugerido);
-    const frase = !base ? 'Para este computador, uma boa escolha é o'
-      : alvo.parametros_b > base.parametros_b ? 'Este computador aguenta um modelo maior, o'
-      : 'Neste computador, um modelo menor responde melhor: o';
-    const p = el('p', '', `${frase} ${alvo.nome} (${gb(alvo.tamanho)}). `);
-    const a = el('a', '', 'Ver a página para baixar');
+    const dados = { nome: alvo.nome, tamanho: gb(alvo.tamanho) };
+    const p = el('p', '', !base ? frase('Para este computador, uma boa escolha é o {nome} ({tamanho}).', dados)
+      : alvo.parametros_b > base.parametros_b ? frase('Este computador aguenta um modelo maior, o {nome} ({tamanho}).', dados)
+      : frase('Neste computador, um modelo menor responde melhor: o {nome} ({tamanho}).', dados));
+    const a = el('a', '', frase('Ver a página para baixar'));
     a.href = alvo.pagina;
     a.target = '_blank';
     a.rel = 'noreferrer noopener';
-    p.append(a);
-    caixa.append(p, el('p', 'fraco', `O arquivo é ${alvo.arquivo}. O link abre o Hugging Face e usa a internet; o programa em si nunca se conecta.`));
+    p.append(' ', a);
+    caixa.append(p, el('p', 'fraco', frase('O arquivo é {arquivo}. O link abre o Hugging Face e usa a internet; o programa em si nunca se conecta.', alvo)));
   }
 }
 
@@ -382,7 +397,7 @@ async function escolher(modelo) {
     processamento: $('processamento').value,
     extras: $('extras').value,
   });
-  if (!r.ok) avisar(`Não consegui carregar: ${(await r.json()).erro}.`);
+  if (!r.ok) avisar('Não consegui carregar: {erro}.', await r.json());
   $('modelos').close();
   await carregarInventario();
   return r.ok;
@@ -391,7 +406,7 @@ async function escolher(modelo) {
 /* ---------- Mensagens ---------- */
 
 const doMotor = (e) => (e.type === 'exceed_context_size_error'
-  ? `A conversa passou do contexto deste modelo, de ${numero(estado.contexto, 0)} tokens. Encurte o texto, comece outra ou aumente o contexto em "Modelos e computador".`
+  ? frase('A conversa passou do contexto deste modelo, de {n} tokens. Encurte o texto, comece outra ou aumente o contexto em "Modelos e computador".', { n: numero(estado.contexto, 0) })
   : e.message);
 
 function novaConversa() {
@@ -419,12 +434,12 @@ function desenharConversa() {
 function falaMinha(m, i) {
   const fala = el('div', 'fala eu');
   fala.role = 'article';
-  fala.ariaLabel = 'Você';
+  fala.ariaLabel = frase('Você');
   const acoes = el('div', 'acoes');
-  acoes.append(botaoCopiar(() => m.content, 'Copiar mensagem'));
+  acoes.append(botaoCopiar(() => m.content, frase('Copiar mensagem')));
   // Só a última pergunta: editar uma antiga apagaria tudo que veio depois.
   if (i >= aberta.mensagens.length - 2) {
-    acoes.append(botaoIcone('editar', 'Editar mensagem', () => editar(fala, m, i), 'so-parado'));
+    acoes.append(botaoIcone('editar', frase('Editar mensagem'), () => editar(fala, m, i), 'so-parado'));
   }
   fala.append(el('div', 'balao', m.content), acoes);
   return fala;
@@ -442,36 +457,39 @@ function falaIA(m, i) {
   const corpo = el('div', 'corpo');
   corpo.append(markdown(m.content));
   const acoes = el('div', 'acoes');
-  acoes.append(botaoCopiar(() => m.content, 'Copiar resposta', () => corpo));
+  acoes.append(botaoCopiar(() => m.content, frase('Copiar resposta'), () => corpo));
   if (i === aberta.mensagens.length - 1) {
-    acoes.append(botaoIcone('refazer', 'Gerar outra resposta', () => { rodada = refazer(); }, 'so-parado'));
+    acoes.append(botaoIcone('refazer', frase('Gerar outra resposta'), () => { rodada = refazer(); }, 'so-parado'));
     const { versoes } = aberta;
     const n = versoes?.indexOf(m) ?? -1;
     if (n >= 0 && versoes.length > 1) {
       const ir = (passo) => trocarVersao(versoes[n + passo]);
-      const antes = botaoIcone('anterior', 'Resposta anterior', () => ir(-1), 'so-parado');
-      const depois = botaoIcone('proxima', 'Próxima resposta', () => ir(1), 'so-parado');
+      const antes = botaoIcone('anterior', frase('Resposta anterior'), () => ir(-1), 'so-parado');
+      const depois = botaoIcone('proxima', frase('Próxima resposta'), () => ir(1), 'so-parado');
       antes.disabled = n === 0;
       depois.disabled = n === versoes.length - 1;
-      acoes.append(antes, el('span', '', `${n + 1} de ${versoes.length}`), depois);
+      acoes.append(antes, el('span', '', frase('{n} de {total}', { n: n + 1, total: versoes.length })), depois);
     }
   }
-  if (tempos) acoes.append(el('span', 'medida', `${numero(tempos.predicted_n, 0)} tokens, ${numero(tempos.predicted_per_second)} por segundo`));
-  else if (cortada) acoes.append(el('span', 'medida', 'Resposta interrompida'));
+  if (tempos) acoes.append(el('span', 'medida', frase('{n} tokens, {ritmo} por segundo', { n: numero(tempos.predicted_n, 0), ritmo: numero(tempos.predicted_per_second) })));
+  else if (cortada) acoes.append(el('span', 'medida', frase('Resposta interrompida')));
   fala.append(corpo, acoes);
   return fala;
 }
 
 /** Sem `segundos`, o modelo ainda está raciocinando. */
+const tempoRaciocinio = (segundos) => (segundos === undefined
+  ? frase('Raciocinando') : frase('Raciocinou por {s} s', { s: numero(Math.max(segundos, 1), 0) }));
+
 function blocoRaciocinio(texto, segundos) {
   const d = el('details', 'pensando');
   const s = el('summary');
-  s.append(icone('ideia'), el('span', '', segundos === undefined ? 'Raciocinando' : `Raciocinou por ${numero(Math.max(segundos, 1), 0)} s`), icone('seta'));
+  s.append(icone('ideia'), el('span', '', tempoRaciocinio(segundos)), icone('seta'));
   d.append(s, el('div', '', texto));
   return d;
 }
 
-const avisarEspera = () => avisar('O modelo não está pronto. Espere ele carregar ou escolha outro no topo.', null, true);
+const avisarEspera = () => avisar('O modelo não está pronto. Espere ele carregar ou escolha outro no topo.', { leve: true });
 
 function editar(fala, m, i, rascunho = m.content) {
   if (emCurso) return;
@@ -479,12 +497,12 @@ function editar(fala, m, i, rascunho = m.content) {
   caixa.action = '/search'; // ver o comentário em index.html
   const campo = el('textarea');
   const acoes = el('div');
-  const enviarEdicao = el('button', 'forte', 'Enviar');
+  const enviarEdicao = el('button', 'forte', frase('Enviar'));
   campo.value = rascunho;
-  campo.setAttribute('aria-label', 'Editar mensagem');
+  campo.setAttribute('aria-label', frase('Editar mensagem'));
   campo.spellcheck = false;
   campo.setAttribute('writingsuggestions', 'false');
-  acoes.append(botao('', 'Cancelar', desenharConversa), enviarEdicao);
+  acoes.append(botao('', frase('Cancelar'), desenharConversa), enviarEdicao);
   caixa.append(campo, acoes);
   caixa.onsubmit = (e) => {
     e.preventDefault();
@@ -547,8 +565,9 @@ async function rodar(c, mensagens, versoes) {
   if (c === aberta) {
     desenharConversa();
     if (grudado) irParaOFim();
-    if (falha) avisar(nova ? 'A resposta parou antes do fim.' : 'Não consegui responder. O motor informou:', falha);
-    else if (nova) anunciar('Resposta pronta');
+    if (falha && nova) avisar('A resposta parou antes do fim.', { detalhe: falha });
+    else if (falha) avisar('Não consegui responder. Detalhes:', { detalhe: falha });
+    else if (nova) anunciar(frase('Resposta pronta'));
   }
   if (nova) await salvar(c);
   return !!nova;
@@ -557,7 +576,7 @@ async function rodar(c, mensagens, versoes) {
 /** Escreve a resposta na tela conforme ela chega. */
 async function gerar(c, controle) {
   const fala = el('div', 'fala ia');
-  const espera = el('div', 'espera', 'Lendo sua mensagem');
+  const espera = el('div', 'espera', frase('Lendo sua mensagem'));
   const corpo = el('div', 'corpo');
   fala.append(corpo, espera);
   $('conversa').append(fala);
@@ -579,10 +598,10 @@ async function gerar(c, controle) {
     }
     if (pensando) {
       pensando.lastChild.textContent = raciocinio;
-      if (segundos !== undefined) pensando.querySelector('span').textContent = `Raciocinou por ${numero(Math.max(segundos, 1), 0)} s`;
+      pensando.querySelector('span').textContent = tempoRaciocinio(segundos);
     }
     espera.hidden = !!texto;
-    espera.textContent = raciocinio ? 'Pensando na resposta' : 'Lendo sua mensagem';
+    espera.textContent = raciocinio ? frase('Pensando na resposta') : frase('Lendo sua mensagem');
     trocarFim(corpo, markdown(texto));
     if (grudado) irParaOFim();
   };
@@ -615,7 +634,7 @@ async function gerar(c, controle) {
         const j = JSON.parse(l.slice(6));
         if (j.error) throw new Error(doMotor(j.error));
         if (j.choices?.[0]?.finish_reason === 'length') {
-          falha = 'A conversa chegou ao limite do contexto. Comece outra ou aumente o contexto em "Modelos e computador".';
+          falha = frase('A conversa chegou ao limite do contexto. Comece outra ou aumente o contexto em "Modelos e computador".');
         }
         const d = j.choices?.[0]?.delta || {};
         if (d.reasoning_content) {
@@ -633,7 +652,7 @@ async function gerar(c, controle) {
   } catch (e) {
     if (e.name !== 'AbortError') falha = e.message;
   }
-  if (!texto.trim()) return { falha: falha ?? (controle.signal.aborted ? null : 'o modelo terminou sem escrever uma resposta') };
+  if (!texto.trim()) return { falha: falha ?? (controle.signal.aborted ? null : frase('o modelo terminou sem escrever uma resposta')) };
   const nova = { role: 'assistant', content: texto };
   detalhes.set(nova, { raciocinio, segundos: segundos ?? 0, tempos, cortada: !tempos, abertoAntes: !!pensando?.open });
   return { nova, falha };
@@ -689,21 +708,21 @@ function salvar(c) {
     if (!r.ok) throw new Error(j.erro);
     if (c.id && c.id !== j.id) {
       emMemoria.delete(c.id);
-      avisar('Esta conversa foi mudada ou apagada em outra janela. Guardei a versão desta janela à parte.', null, true);
+      avisar('Esta conversa foi mudada ou apagada em outra janela. Guardei a versão desta janela à parte.', { leve: true });
     }
     c.id = j.id;
     c.alterada = j.alterada;
     emMemoria.set(c.id, c);
     canal.postMessage(c.id);
     await listarGuardadas();
-  }).then(() => { c.pendente = false; }, (e) => { c.pendente = true; avisar(`Esta conversa não foi salva: ${e.message}.`); });
+  }).then(() => { c.pendente = false; }, (e) => { c.pendente = true; avisar('Esta conversa não foi salva: {erro}.', { erro: e.message }); });
   return c.fila;
 }
 
 /** Só pergunta quando o pendrive recusou a conversa que está na tela. */
 async function podeSair() {
   if (aberta.pendente) await salvar(aberta);
-  return !aberta.pendente || confirm('Esta conversa não foi salva no pendrive e vai se perder. Continuar mesmo assim?');
+  return !aberta.pendente || confirm(frase('Esta conversa não foi salva no pendrive e vai se perder. Continuar mesmo assim?'));
 }
 
 async function listarGuardadas() {
@@ -714,15 +733,15 @@ async function listarGuardadas() {
 }
 
 function periodo(g) {
-  if (g.titulo === null) return 'Danificadas';
+  if (g.titulo === null) return frase('Danificadas');
   const inicioDoDia = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
   const d = new Date(g.alterada);
   const dias = Math.round((inicioDoDia(new Date()) - inicioDoDia(d)) / 864e5);
-  if (dias <= 0) return 'Hoje';
-  if (dias === 1) return 'Ontem';
-  if (dias <= 7) return 'Últimos 7 dias';
-  if (dias <= 30) return 'Últimos 30 dias';
-  const mes = d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  if (dias <= 0) return frase('Hoje');
+  if (dias === 1) return frase('Ontem');
+  if (dias <= 7) return frase('Últimos 7 dias');
+  if (dias <= 30) return frase('Últimos 30 dias');
+  const mes = d.toLocaleDateString(regiao(), { month: 'long', year: 'numeric' });
   return mes[0].toUpperCase() + mes.slice(1);
 }
 
@@ -734,7 +753,7 @@ function desenharGuardadas() {
   const busca = semAcento($('busca').value.trim());
   const vistas = guardadas.filter((g) => semAcento(g.titulo ?? '').includes(busca));
   if (!vistas.length) {
-    nav.replaceChildren(el('p', 'fraco', busca ? 'Nenhuma conversa com esse título.' : 'Suas conversas aparecem aqui.'));
+    nav.replaceChildren(el('p', 'fraco', busca ? frase('Nenhuma conversa com esse título.') : frase('Suas conversas aparecem aqui.')));
     return;
   }
   const grupos = new Map();
@@ -755,13 +774,13 @@ function desenharGuardadas() {
 }
 
 function itemGuardado(g) {
-  const titulo = g.titulo ?? 'Conversa danificada';
+  const titulo = g.titulo ?? frase('Conversa danificada');
   const li = el('li', g.id === aberta.id ? 'atual' : '');
   const abrir = botao('abrir', titulo, () => abrirGuardada(g.id));
   abrir.title = titulo;
   li.dataset.id = g.id;
   if (g.id === aberta.id) abrir.setAttribute('aria-current', 'true');
-  const mais = botaoIcone('mais', `Opções de ${titulo}`, () => prepararMenu(g, li));
+  const mais = botaoIcone('mais', frase('Opções de {titulo}', { titulo }), () => prepararMenu(g, li));
   mais.popoverTargetElement = $('menu-conversa');
   li.append(abrir, mais);
   return li;
@@ -779,7 +798,7 @@ async function abrirGuardada(id) {
       const r = await api('conversas/ler', { id });
       const j = await r.json();
       if (vez !== navegacao) return; // enquanto lia, foi para outro lugar
-      if (!r.ok) return avisar(`Não consegui abrir: ${j.erro}.`);
+      if (!r.ok) return avisar('Não consegui abrir: {erro}.', j);
       c = { id, ...j };
       emMemoria.set(id, c);
     }
@@ -801,7 +820,7 @@ function prepararMenu(g, li) {
   alvo = { g, li };
   $('renomear').hidden = g.titulo === null;
   $('apagar').classList.remove('certeza');
-  $('apagar').querySelector('span').textContent = 'Apagar';
+  $('apagar').querySelector('span').textContent = frase('Apagar');
 }
 
 $('renomear').onclick = () => {
@@ -816,7 +835,7 @@ $('renomear').onclick = () => {
   campo.maxLength = 120;
   campo.spellcheck = false;
   campo.setAttribute('writingsuggestions', 'false');
-  campo.setAttribute('aria-label', 'Novo título');
+  campo.setAttribute('aria-label', frase('Novo título'));
   let feito = false;
   const terminar = async (guardar) => {
     if (feito) return;
@@ -845,7 +864,7 @@ async function renomear(id, titulo) {
   });
   c.fila = pedido.catch(() => {});
   const r = await pedido;
-  if (!r.ok) return avisar(`Não consegui renomear: ${(await r.json()).erro}.`);
+  if (!r.ok) return avisar('Não consegui renomear: {erro}.', await r.json());
   canal.postMessage(id);
   await listarGuardadas();
 }
@@ -855,7 +874,7 @@ $('apagar').onclick = () => {
   const b = $('apagar');
   if (!b.classList.contains('certeza')) {
     b.classList.add('certeza');
-    b.querySelector('span').textContent = 'Apagar de vez?';
+    b.querySelector('span').textContent = frase('Apagar de vez?');
     return;
   }
   $('menu-conversa').hidePopover();
@@ -871,7 +890,7 @@ async function apagar(id) {
   const r = await api('conversas/apagar', { id });
   if (!r.ok && r.status !== 404) {
     if (c) c.apagada = false;
-    return avisar(`Não consegui apagar: ${(await r.json()).erro}.`);
+    return avisar('Não consegui apagar: {erro}.', await r.json());
   }
   emMemoria.delete(id);
   canal.postMessage(id);
@@ -927,8 +946,8 @@ function atualizarEnvio() {
   const b = $('enviar');
   document.body.classList.toggle('respondendo', !!emCurso);
   trocarIcone(b, emCurso ? 'parar' : 'enviar');
-  b.setAttribute('aria-label', emCurso ? 'Parar' : 'Enviar');
-  b.title = emCurso ? 'Parar (Esc)' : 'Enviar (Enter)';
+  b.setAttribute('aria-label', emCurso ? frase('Parar') : frase('Enviar'));
+  b.title = emCurso ? frase('Parar (Esc)') : frase('Enviar (Enter)');
   b.disabled = !emCurso && (estado.fase !== 'pronto' || !$('texto').value.trim());
 }
 
@@ -971,16 +990,47 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && e.target !== $('busca') && !document.querySelector(':popover-open, dialog[open]')) emCurso?.abort();
 });
 
-$('ideias').append(...[
-  ['Resumir um texto', 'Resuma em poucos tópicos o texto abaixo:\n\n'],
-  ['Escrever um e-mail', 'Escreva um e-mail curto e educado para '],
-  ['Explicar um assunto', 'Explique de um jeito simples '],
-  ['Ajudar com código', 'Me ajude com este código:\n\n'],
-].map(([nome, texto]) => botao('', nome, () => {
-  escrever(texto + $('texto').value);
-  $('texto').focus();
-  $('texto').setSelectionRange(texto.length, texto.length);
-})));
+function desenharIdeias() {
+  $('ideias').replaceChildren(...[
+    [frase('Resumir um texto'), frase('Resuma em poucos tópicos o texto abaixo:') + '\n\n'],
+    [frase('Escrever um e-mail'), frase('Escreva um e-mail curto e educado para') + ' '],
+    [frase('Explicar um assunto'), frase('Explique de um jeito simples') + ' '],
+    [frase('Ajudar com código'), frase('Me ajude com este código:') + '\n\n'],
+  ].map(([nome, texto]) => botao('', nome, () => {
+    escrever(texto + $('texto').value);
+    $('texto').focus();
+    $('texto').setSelectionRange(texto.length, texto.length);
+  })));
+}
+
+/* ---------- Idioma ---------- */
+
+/** Troca a língua sem recarregar: rascunho, edição e resposta em curso ficam. */
+function mudarIdioma(novo) {
+  idioma = novo;
+  traduzirPagina();
+  desenharEstado();
+  desenharIdeias();
+  desenharModelos();
+  if (emCurso || document.querySelector('.edicao')) desenharBoasVindas();
+  else desenharConversa();
+  avisar(...ultimoAviso);
+  anunciar('');
+  desenharGuardadas();
+}
+
+/** Avisa as outras janelas da troca. */
+const canalIdioma = new BroadcastChannel('idioma');
+canalIdioma.onmessage = ({ data }) => mudarIdioma(data);
+
+let idiomaSalvo = Promise.resolve();
+$('idioma').onclick = () => {
+  const novo = idioma === 'en' ? 'pt' : 'en';
+  mudarIdioma(novo);
+  canalIdioma.postMessage(novo);
+  // Grava depois e em fila: um pendrive lento não segura a tela nem inverte dois cliques.
+  idiomaSalvo = idiomaSalvo.then(() => api('idioma', novo)).catch(() => {});
+};
 
 /* ---------- Demais botões ---------- */
 
@@ -1006,11 +1056,12 @@ $('encerrar').onclick = async () => {
   emCurso?.abort();
   await rodada; // guarda o que já tinha sido respondido
   if (!await podeSair()) return;
+  await idiomaSalvo;
   encerrada = true;
   await api('encerrar', {}).catch(() => {});
   const fim = el('div', '');
   fim.id = 'fim';
-  fim.append(el('h1', '', 'Pandora encerrada'), el('p', 'fraco', 'Já pode remover o pendrive com segurança e fechar esta janela.'));
+  fim.append(el('h1', '', frase('Pandora encerrada')), el('p', 'fraco', frase('Já pode remover o pendrive com segurança e fechar esta janela.')));
   document.body.replaceChildren(fim);
 };
 // O que ainda está sendo escrito só é salvo no fim: pergunta antes de fechar.
@@ -1018,6 +1069,7 @@ window.onbeforeunload = (e) => { if (emCurso || aberta.pendente) e.preventDefaul
 // Voltou da pasta de modelos: mostra o que foi copiado.
 window.onfocus = () => { if ($('modelos').open) carregarInventario(); };
 
+desenharIdeias();
 carregarInventario().catch(() => {});
 listarGuardadas().catch(() => {});
 acompanhar();

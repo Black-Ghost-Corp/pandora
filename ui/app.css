@@ -47,6 +47,9 @@
   src: url("fonts/plex-mono-600.woff2") format("woff2");
 }
 
+/* Em inglês, a página só aparece depois de traduzida; ver idioma.js. */
+[data-idioma="en"] body { visibility: hidden; }
+
 :root {
   color-scheme: dark;
 

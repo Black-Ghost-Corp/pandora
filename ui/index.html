@@ -1,11 +1,13 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" translate="no">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0a0b0e">
+  <!-- O tradutor do navegador mandaria a conversa para fora. -->
+  <meta name="google" content="notranslate">
   <title>Pandora</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='.75' y='.75' width='22.5' height='22.5' rx='4' fill='%230a0b0e' stroke='%233b3f4a' stroke-width='1.2'/%3E%3Cpath d='M9.4 4.5v15M14.6 4.5v15M4.5 9.4h15M4.5 14.6h15' stroke='%23f2f3f5' stroke-width='1.6' stroke-linecap='round'/%3E%3Crect x='6.4' y='6.4' width='11.2' height='11.2' rx='2' fill='%23f2f3f5'/%3E%3Crect x='9.2' y='9.2' width='5.6' height='5.6' rx='1' fill='%2376d6e8'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='12.62 3.98 39.5 39.5'%3E%3CclipPath id='c'%3E%3Crect x='15.09' y='6.45' width='34.56' height='34.56' rx='7.50'/%3E%3C/clipPath%3E%3Crect x='13.85' y='5.22' width='37.03' height='37.03' rx='7.90' fill='%230a0b0e' stroke='%23434854' stroke-width='2.47'/%3E%3Cg clip-path='url(%23c)'%3E%3Cpath d='M25.2 31.5C25.2 34.5 24 36.4 21.4 38.2L40 38.2C38.6 37 37.6 35.8 37 34.4L32 30Z' fill='%23f5f5f7' stroke='%23f5f5f7' stroke-width='1.4' stroke-linejoin='round'/%3E%3Cpath d='M41.4 19.9C43 20 44.6 20.9 44.8 22.2L46.4 25.1L44.9 26L45 29.6C45 31.2 44.2 32.2 42.8 32.6C41 33.3 39 34 37.2 34C35.4 34 34 32 32 29L32 23.2Z' fill='%230a0b0e' stroke='%230a0b0e' stroke-width='6.34' stroke-linejoin='round'/%3E%3Cpath d='M41.4 19.9C39.4 15.4 36.4 10.5 31 10.5C29.2 10.5 26.6 11.2 24 12.2C20.6 13.6 18.9 15.8 18.9 19.4C18.9 24.6 20.6 30.8 23.2 30.8L35 30.8L34 26Z' fill='%230a0b0e' stroke='%230a0b0e' stroke-width='6.34' stroke-linejoin='round'/%3E%3Cpath d='M41.4 19.9C43 20 44.6 20.9 44.8 22.2L46.4 25.1L44.9 26L45 29.6C45 31.2 44.2 32.2 42.8 32.6C41 33.3 39 34 37.2 34C35.4 34 34 32 32 29L32 23.2Z' fill='%23f5f5f7' stroke='%23f5f5f7' stroke-width='1.4' stroke-linejoin='round'/%3E%3Cpath d='M41.4 19.9C39.4 15.4 36.4 10.5 31 10.5C29.2 10.5 26.6 11.2 24 12.2C20.6 13.6 18.9 15.8 18.9 19.4C18.9 24.6 20.6 30.8 23.2 30.8L30 30.8L34 26Z' fill='%23f5f5f7' stroke='%23f5f5f7' stroke-width='1.4' stroke-linejoin='round'/%3E%3Cpath d='M43.4 19.1L32 23.7' fill='none' stroke='%230a0b0e' stroke-width='2.47' stroke-linecap='butt' stroke-linejoin='round'/%3E%3Cpath d='M21.6 7.4L26.6 16.1' fill='none' stroke='%230a0b0e' stroke-width='2.59' stroke-linecap='butt' stroke-linejoin='round'/%3E%3Cpath d='M19.9 8.4L24.4 16.2' stroke='%23f5f5f7' stroke-width='4.69'/%3E%3Ccircle cx='29.9' cy='26.2' r='7.41' fill='%230a0b0e'/%3E%3Ccircle cx='29.9' cy='26.2' r='4.94' fill='%2376d6e8'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="stylesheet" href="app.css">
 </head>
 <body class="vazia">
@@ -27,6 +29,7 @@
     <symbol id="i-apagar" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7"/></symbol>
     <symbol id="i-desligar" viewBox="0 0 24 24"><path d="M12 3.5V11M7 6.7a7.5 7.5 0 1 0 10 0"/></symbol>
     <symbol id="i-modelos" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 3.5V7M14 3.5V7M10 17v3.5M14 17v3.5M3.5 10H7M3.5 14H7M17 10h3.5M17 14h3.5"/></symbol>
+    <symbol id="i-idioma" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.1 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.1-3.6-8.5s1.2-6.2 3.6-8.5z"/></symbol>
     <symbol id="i-ideia" viewBox="0 0 24 24"><path d="M9.2 16.5c0-1.4-.6-2.2-1.4-3.1a5.7 5.7 0 1 1 8.4 0c-.8.9-1.4 1.7-1.4 3.1zM10 20h4"/></symbol>
   </svg>
 
@@ -45,6 +48,7 @@
     <nav id="guardadas" aria-label="Conversas salvas"></nav>
     <div class="lateral-pe">
       <button id="gerenciar" class="opcao" type="button"><svg class="i" aria-hidden="true"><use href="#i-modelos"/></svg>Modelos e computador</button>
+      <button id="idioma" class="opcao" type="button" title="Switch to English"><svg class="i" aria-hidden="true"><use href="#i-idioma"/></svg>English</button>
       <button id="encerrar" class="opcao" type="button"><svg class="i" aria-hidden="true"><use href="#i-desligar"/></svg>Encerrar</button>
     </div>
   </aside>
@@ -143,6 +147,7 @@
 
   <p id="anuncio" class="so-leitor" aria-live="polite"></p>
 
+  <script src="idioma.js"></script>
   <script src="markdown.js"></script>
   <script src="app.js"></script>
 </body>

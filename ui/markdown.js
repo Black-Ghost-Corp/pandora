@@ -29,7 +29,7 @@ function emLinha(destino, texto) {
 function blocoCodigo(codigo, linguagem) {
   const caixa = el('div', 'codigo');
   const topo = el('div', 'codigo-topo');
-  topo.append(el('span', '', linguagem || 'código'), botaoCopiar(() => codigo, 'Copiar código'));
+  topo.append(el('span', '', linguagem || frase('código')), botaoCopiar(() => codigo, frase('Copiar código')));
   const pre = el('pre');
   pre.tabIndex = 0; // para rolar de lado com o teclado
   pre.append(el('code', '', codigo));

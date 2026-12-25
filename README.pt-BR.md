@@ -42,6 +42,7 @@ Depois, siga o [passo a passo](#passo-a-passo). Não é preciso saber programar.
 - **Portátil.** Tudo cabe numa pasta. Leve de um computador a outro, com os seus modelos e conversas.
 - **Nada para instalar.** Sem conta, sem configuração, sem senha de administrador.
 - **Ela sugere, você decide.** Lê a memória e a placa de vídeo e indica um modelo que deve rodar bem. Nenhuma escolha é bloqueada.
+- **Em português e inglês.** A tela abre em português se o seu Windows estiver em português; senão, em inglês. Um botão troca na hora.
 - **Código aberto.** Apache 2.0, com o motor do [llama.cpp](https://github.com/ggml-org/llama.cpp).
 
 ## O que você precisa
@@ -115,7 +116,9 @@ Abra a pasta `Pandora` no pendrive e dê dois cliques em **`Pandora.exe`** (o Wi
 
 O chat abre numa janela do navegador e o modelo começa a carregar. Enquanto carrega, aparece uma porcentagem ou a palavra **carregando** ao lado do nome do modelo, no topo. Quando ela some, o modelo está pronto:
 
-![Primeira tela da Pandora: o nome do modelo no topo, a caixa de mensagem no meio e a lista de conversas à esquerda.](.github/assets/first-screen.png)
+![Primeira tela da Pandora: o nome do modelo no topo, a caixa de mensagem no meio e a lista de conversas à esquerda.](.github/assets/first-screen.pt-BR.png)
+
+A tela apareceu em inglês? Clique em **Português**, o botão com o globo, embaixo à esquerda. Se a barra lateral estiver escondida, abra-a pelo ícone no canto superior esquerdo. A escolha fica salva no pendrive.
 
 O carregamento depende do pendrive. Num USB 2.0, o modelo 4B levou 75 segundos na primeira vez e 4 segundos ao reabrir em seguida.
 
@@ -147,7 +150,10 @@ Da próxima vez, em qualquer computador, bastam os passos 4 a 6.
 | Ícones sob a resposta | copiam o texto ou geram outra resposta |
 | Lápis sob a sua última pergunta | edita e envia de novo |
 | **Modelos e computador** | mostra o que o PC tem, os modelos e os ajustes |
+| **English** | passa a tela para o inglês; para voltar, clique em **Português**, no mesmo lugar |
 | **Encerrar** | fecha a Pandora e o motor |
+
+O botão do idioma muda só a tela. A IA responde na língua em que você escrever.
 
 Alguns ícones só aparecem quando você passa o mouse sobre a conversa ou a pergunta.
 
@@ -215,7 +221,7 @@ Os seus modelos e conversas continuam lá.
 - Ela e o motor não acessam a internet. O programa é compilado sem suporte a HTTPS e só se conecta ao próprio computador (`127.0.0.1`); o motor roda com `--offline`.
 - O chat só atende neste computador e exige uma chave sorteada a cada abertura. Outros sites abertos no navegador não conseguem usá-lo.
 - A página não carrega nada de fora. Links escritos pelo modelo aparecem como texto, sem clique.
-- O corretor e as sugestões de escrita do navegador ficam desligados na página, porque alguns enviam o que você digita. A página também é feita para que o preenchimento automático do Edge e do Chrome não faça consultas sobre ela.
+- O corretor, as sugestões de escrita e o tradutor do navegador ficam desligados na página, porque alguns enviam o texto dela para a internet. A página também é feita para que o preenchimento automático do Edge e do Chrome não faça consultas sobre ela.
 - No Edge, no Chrome, no Brave e no Firefox, o chat abre em janela privada, sem histórico. Sem nenhum deles, abre no navegador padrão, em janela comum.
 
 **O que ela não controla:**
@@ -232,7 +238,7 @@ Os seus modelos e conversas continuam lá.
 | O Windows não oferece **Executar assim mesmo** | O Controle Inteligente de Aplicativos está ligado, e a Pandora não abre nesse PC. Use outro. |
 | **Não encontrei o motor** | Você deve ter aberto a Pandora de dentro do ZIP. Extraia antes, como no [passo 2](#2-extraia-no-pendrive). Se copiou à mão, copie também a pasta `runtime`. |
 | **Falta colocar um modelo** | Copie um arquivo `.gguf` para a pasta `modelos`, como no [passo 3](#3-baixe-um-modelo). Depois, clique em **Escolher modelo**, no topo, e escolha o que você copiou. |
-| **O carregamento normal falhou, então estou usando o modo compatível** | Em geral, faltou memória na placa de vídeo ou no computador. Funciona, mas devagar. Feche jogos e programas pesados, veja se o disco C: não está cheio e carregue o modelo de novo. Se continuar, diminua o contexto. |
+| **O carregamento normal falhou, então estou usando o modo compatível** | Em geral, faltou memória na placa de vídeo ou no computador. Funciona, mas devagar. Feche jogos e programas pesados, veja se o disco C: não está cheio e clique em **Recarregar**, ao lado do modelo, em **Modelos e computador**. Se continuar, diminua o contexto ali e recarregue. |
 | **Este modelo não abriu, nem no modo compatível** | Diminua o contexto em **Modelos e computador** ou escolha um modelo menor. Se o arquivo veio de um download, ele pode estar incompleto: baixe de novo. |
 | **O modelo parou de funcionar** | Clique no nome dele, no topo, para carregar de novo. |
 | **A conversa passou do contexto deste modelo** | Encurte o texto, comece outra conversa ou aumente o contexto. |
@@ -245,7 +251,7 @@ Os seus modelos e conversas continuam lá.
 
 ## Limites conhecidos
 
-- A interface do programa só existe em português.
+- A tela existe só em português e inglês.
 - As velocidades são estimativas, calibradas em um só computador (RTX 3050 Laptop de 6 GB, i7-13650HX).
 - Não foi testada em placas AMD e Intel Arc, em PCs sem placa de vídeo nem no Windows 10.
 - Com um jogo ou outro programa pesado de vídeo aberto, o Windows informa mais memória de vídeo livre do que existe de fato. O carregamento na placa pode falhar, e a Pandora passa a usar só o processador.
@@ -307,10 +313,13 @@ O código também compila para Linux, base de um futuro modo de boot.
 | `src/conversas.rs` | Salva, lista e apaga conversas |
 | `src/http.rs` | Servidor HTTP mínimo, só para a página local |
 | `src/web.rs` | Rotas, chave e repasse do chat |
+| `src/idioma.rs` | Português ou inglês |
 | `src/plataforma.rs` | O que depende do Windows ou do Linux |
-| `ui/` | Interface, sem dependências; `markdown.js` formata as respostas |
+| `ui/` | Interface, sem dependências; `markdown.js` formata as respostas e `idioma.js` tem os textos em inglês |
 | `scripts/montar.ps1` | Monta e atualiza uma pasta da Pandora |
 | `licencas/` | Licenças de terceiros, copiadas junto com o programa |
+
+**Mudar os textos da tela:** no código, cada frase aparece em português, dentro de `frase('...')`, e a versão em inglês fica em `ui/idioma.js`. As mensagens do programa em si têm as duas versões lado a lado, em `frase!`. O `cargo test` falha se uma frase da página estiver sem inglês.
 
 **Mudar os modelos indicados para baixar:** copie o `catalogo.json` para o lado do `Pandora.exe` e edite. Cada item precisa de `nome`, `arquivo`, `tamanho` (em bytes), `parametros_b` (bilhões de parâmetros), `licenca` e `pagina`; `ativos_b` é opcional, para modelos MoE. Se o arquivo tiver um erro, vale a lista embutida.
 
@@ -333,8 +342,8 @@ O que vem de terceiros continua com a própria licença:
 | Interface web embutida no llama.cpp, que a Pandora não usa | várias; o logotipo é CC BY-NC, com permissão de redistribuição | `licencas/motor-interface.txt` |
 | DLLs do Visual C++, da Microsoft | termos da Microsoft | `licencas/visual-c++.txt` |
 | Modelos Qwen3.5 | Apache 2.0 | `licencas/modelos-qwen.txt` |
-| Ícone do robô, na imagem do topo | CC BY 3.0 | crédito abaixo |
+| Robô, no ícone do programa e na imagem do topo | CC BY 3.0 | crédito abaixo |
 
 O motor e as DLLs do Visual C++ estão na versão pronta, não neste repositório. Os modelos não estão em nenhum dos dois: é você quem baixa. Outros modelos têm a própria licença, mostrada na lista.
 
-Ícone: retro-futurism robot by Olena Panasovska from <a href="https://thenounproject.com/browse/icons/term/retro-futurism-robot/" target="_blank" title="retro-futurism robot Icons">Noun Project</a> (<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>). A cor e a espessura do traço foram alteradas.
+Ícone: retro-futurism robot by Olena Panasovska from <a href="https://thenounproject.com/browse/icons/term/retro-futurism-robot/" target="_blank" title="retro-futurism robot Icons">Noun Project</a> (<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>). Na imagem do topo, a cor e a espessura do traço foram alteradas; o ícone do programa usa só a cabeça, redesenhada.

@@ -4,6 +4,7 @@
 //! roda com `--offline`. Se a primeira tentativa falhar, tenta de novo do jeito
 //! mais compatível antes de desistir.
 
+use crate::idioma::frase;
 use crate::plataforma::{self, Grupo};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
@@ -289,7 +290,7 @@ impl Motor {
             let mut filho = match cmd.spawn() {
                 Ok(f) => f,
                 Err(e) => {
-                    self.anotar(format!("não foi possível iniciar o motor: {e}"));
+                    self.anotar(frase!("não foi possível iniciar o motor: {e}", "could not start the engine: {e}"));
                     return Fim::Falhou;
                 }
             };
@@ -402,11 +403,11 @@ impl Motor {
         r.iter()
             .find(|l| {
                 let l = l.to_ascii_lowercase();
-                l.contains("error") || l.contains("failed") || l.contains("não foi possível")
+                l.contains("error") || l.contains("failed")
             })
             .or_else(|| r.back())
             .cloned()
-            .unwrap_or_else(|| "o motor fechou sem informar o motivo".into())
+            .unwrap_or_else(|| frase!("o motor fechou sem informar o motivo", "the engine closed without giving a reason"))
     }
 }
 

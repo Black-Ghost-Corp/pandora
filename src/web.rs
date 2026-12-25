@@ -7,6 +7,7 @@
 use crate::conversas::{self, Conversa, Conversas};
 use crate::hardware::Hardware;
 use crate::http::{self, Pedido};
+use crate::idioma::{self, frase};
 use crate::modelos::{self, Modelo, Onde};
 use crate::motor::{Fase, Motor, Processamento};
 use crate::plataforma;
@@ -38,9 +39,23 @@ pub fn cliente(prazo: Option<Duration>) -> ureq::Agent {
 /// O que o usuário escolheu, guardado no pendrive e separado por computador.
 #[derive(Serialize, Deserialize, Default, Clone)]
 #[serde(default)]
-struct Config {
+pub struct Config {
     escolhas: BTreeMap<String, Escolha>,
     externos: Vec<String>,
+    /// `pt` ou `en`, só depois de escolhido na tela.
+    idioma: Option<String>,
+}
+
+impl Config {
+    /// Lê o que está salvo e já passa a falar a língua escolhida.
+    pub fn abrir(raiz: &Path) -> Self {
+        let config: Config = std::fs::read_to_string(raiz.join("dados/config.json"))
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_default();
+        config.idioma.as_deref().map(idioma::usar);
+        config
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Default)]
@@ -66,11 +81,7 @@ pub struct App {
 }
 
 impl App {
-    pub fn novo(raiz: PathBuf, hw: Hardware, motor: Arc<Motor>, chave: String, porta: u16) -> Arc<Self> {
-        let config = std::fs::read_to_string(raiz.join("dados/config.json"))
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default();
+    pub fn novo(raiz: PathBuf, config: Config, hw: Hardware, motor: Arc<Motor>, chave: String, porta: u16) -> Arc<Self> {
         Arc::new(App {
             conversas: Conversas::novo(raiz.join("dados/conversas")),
             raiz,
@@ -144,7 +155,7 @@ impl App {
         let externo = caminho.is_absolute();
         let arquivo = if externo { caminho.to_path_buf() } else { self.raiz.join("modelos").join(caminho) };
         if !arquivo.is_file() {
-            return Err("arquivo não encontrado".into());
+            return Err(frase!("arquivo não encontrado", "file not found"));
         }
         let descrever = || {
             let mut hw = self.hw();
@@ -154,13 +165,13 @@ impl App {
             let tem_gpu = hw.dedicadas().next().is_some();
             modelos::descrever(&arquivo, e.modelo.clone(), externo, &hw).map(|m| (m, tem_gpu))
         };
-        let recusa = "este arquivo é parte de outro modelo, não um modelo completo";
-        let (mut m, mut tem_gpu) = descrever().ok_or(recusa)?;
+        let recusa = || frase!("este arquivo é parte de outro modelo, não um modelo completo", "this file is part of another model, not a complete one");
+        let (mut m, mut tem_gpu) = descrever().ok_or_else(recusa)?;
         if self.motor.estado().1.fase != Fase::Parado {
             // O modelo anterior ainda ocupa memória: fecha antes de medir de novo.
             self.motor.esvaziar(m.id, m.nome);
             self.medir();
-            (m, tem_gpu) = descrever().ok_or(recusa)?;
+            (m, tem_gpu) = descrever().ok_or_else(recusa)?;
         }
         self.motor.carregar(crate::motor::Pedido {
             id: m.id,
@@ -205,6 +216,7 @@ impl App {
     pub fn encerrar(&self) -> ! {
         self.motor.parar();
         let _vez = self.conversas.esperar_vez();
+        let _config = self.config();
         std::process::exit(0)
     }
 
@@ -214,9 +226,13 @@ impl App {
             c.externos.push(e.modelo.clone());
         }
         c.escolhas.insert(self.hw().id, e);
-        // Pendrive protegido contra gravação não impede o uso.
+        self.gravar(&c);
+    }
+
+    /// Pendrive protegido contra gravação não impede o uso.
+    fn gravar(&self, c: &Config) {
         let _ = std::fs::create_dir_all(self.raiz.join("dados"));
-        if let Ok(t) = serde_json::to_vec_pretty(&*c) {
+        if let Ok(t) = serde_json::to_vec_pretty(c) {
             let _ = conversas::gravar(&self.raiz.join("dados/config.json"), &t);
         }
     }
@@ -263,8 +279,14 @@ impl App {
         }
         let caminho = p.caminho.clone();
         if !caminho.starts_with("/api/") {
+            let pagina;
             let (corpo, tipo): (&[u8], &str) = match caminho.as_str() {
-                "/" => (include_bytes!("../ui/index.html"), "text/html; charset=utf-8"),
+                "/" => {
+                    let inicio = format!("<html data-idioma=\"{}\"", idioma::atual());
+                    pagina = include_str!("../ui/index.html").replacen("<html", &inicio, 1);
+                    (pagina.as_bytes(), "text/html; charset=utf-8")
+                }
+                "/idioma.js" => (include_bytes!("../ui/idioma.js"), "text/javascript; charset=utf-8"),
                 "/app.js" => (include_bytes!("../ui/app.js"), "text/javascript; charset=utf-8"),
                 "/markdown.js" => (include_bytes!("../ui/markdown.js"), "text/javascript; charset=utf-8"),
                 "/app.css" => (include_bytes!("../ui/app.css"), "text/css; charset=utf-8"),
@@ -288,11 +310,11 @@ impl App {
 
         // Sem isto, a pasta que sumiu pareceria uma lista vazia de conversas.
         if caminho.starts_with("/api/conversas") && !self.raiz.is_dir() {
-            return responder(p, 507, &json!({ "erro": "o pendrive foi desconectado" }));
+            return responder(p, 507, &json!({ "erro": frase!("o pendrive foi desconectado", "the USB stick was disconnected") }));
         }
 
         let Some(corpo) = p.corpo(MAX_CORPO)? else {
-            return responder(p, 413, &json!({ "erro": "a conversa é grande demais" }));
+            return responder(p, 413, &json!({ "erro": frase!("a conversa é grande demais", "the chat is too large") }));
         };
         match (p.metodo.as_str(), caminho.as_str()) {
             ("GET", "/api/eventos") => self.eventos(p),
@@ -307,6 +329,16 @@ impl App {
                     Err(erro) => responder(p, 400, &json!({ "erro": erro })),
                 }
             }
+            ("POST", "/api/idioma") => match serde_json::from_slice::<String>(&corpo) {
+                Ok(codigo) if idioma::usar(&codigo) => {
+                    let mut c = self.config();
+                    c.idioma = Some(codigo);
+                    self.gravar(&c);
+                    drop(c);
+                    responder(p, 200, &json!({}))
+                }
+                _ => p.responder(400, &[], b""),
+            },
             ("POST", "/api/abrir-pasta") => {
                 let pasta = self.raiz.join("modelos");
                 let _ = std::fs::create_dir_all(&pasta);
@@ -368,7 +400,7 @@ impl App {
 
     fn conversa(&self, p: Pedido, corpo: &[u8]) -> io::Result<()> {
         let Some((base, chave)) = self.motor.acesso() else {
-            return responder(p, 503, &json!({ "erro": "o modelo ainda não está pronto" }));
+            return responder(p, 503, &json!({ "erro": frase!("o modelo ainda não está pronto", "the model is not ready yet") }));
         };
         let resposta = cliente(None)
             .post(format!("{base}/v1/chat/completions"))
@@ -439,12 +471,12 @@ fn devolver<T: Serialize>(p: Pedido, feito: io::Result<T>) -> io::Result<()> {
         Ok(v) => responder(p, 200, &json!(v)),
         Err(e) => {
             let (status, erro) = match e.kind() {
-                io::ErrorKind::NotFound => (404, "a conversa não existe mais".into()),
-                _ if conversas::danificado(&e) => (422, "o arquivo desta conversa está danificado".into()),
+                io::ErrorKind::NotFound => (404, frase!("a conversa não existe mais", "the chat no longer exists")),
+                _ if conversas::danificado(&e) => (422, frase!("o arquivo desta conversa está danificado", "this chat's file is damaged")),
                 io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem => {
-                    (507, "o disco não aceita gravação".into())
+                    (507, frase!("o disco não aceita gravação", "the disk is write-protected"))
                 }
-                io::ErrorKind::StorageFull => (507, "o disco está cheio".into()),
+                io::ErrorKind::StorageFull => (507, frase!("o disco está cheio", "the disk is full")),
                 _ => (507, e.to_string()),
             };
             responder(p, status, &json!({ "erro": erro }))
@@ -466,7 +498,7 @@ mod testes {
         let porta = TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let n = porta.local_addr().unwrap().port();
         let hw = Hardware { id: "x".into(), cpu: "x".into(), nucleos: 1, ram_total: 0, ram_livre: 0, gpus: vec![] };
-        let app = App::novo("nao-existe".into(), hw, Motor::novo("x".into(), "x".into(), "k".into()), "certa".into(), n);
+        let app = App::novo("nao-existe".into(), Config::default(), hw, Motor::novo("x".into(), "x".into(), "k".into()), "certa".into(), n);
         std::thread::spawn(move || app.servir(porta));
         n
     }

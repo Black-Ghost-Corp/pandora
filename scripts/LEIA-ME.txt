@@ -1,5 +1,7 @@
 PANDORA
 Um chat com IA que roda no seu computador, sem internet.
+A tela abre em português se o seu Windows estiver em português; senão, em inglês.
+Para trocar, clique no botão com o globo, embaixo à esquerda.
 
 ANTES DA PRIMEIRA VEZ
 Se a pasta "modelos" estiver vazia, falta o arquivo da IA. Baixe um modelo e
@@ -30,6 +32,6 @@ Copie qualquer arquivo .gguf para a pasta "modelos" e clique no menu, no topo do
 chat, para escolher.
 
 SUAS CONVERSAS
-Ficam na pasta "dados", neste pendrive, sem senha. Quem tiver o pendrive
+Ficam na pasta "dados", ao lado do Pandora.exe, sem senha. Quem tiver o pendrive
 consegue ler. Para apagar todas, feche a Pandora e apague a pasta
 "dados\conversas".

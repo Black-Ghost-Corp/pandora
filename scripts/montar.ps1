@@ -20,6 +20,10 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
 
+# Como no programa: português no Windows em português, inglês nos outros.
+$portugues = (Get-UICulture).TwoLetterISOLanguageName -eq 'pt'
+function Get-Frase($Pt, $En) { if ($portugues) { $Pt } else { $En } }
+
 # Ao trocar a versão, refaça também licencas\motor-bibliotecas.txt e motor-interface.txt.
 $versao = 'b13688'
 $motor = @{
@@ -52,31 +56,32 @@ function Invoke-Programa([scriptblock] $Comando) {
 
 function Save-Conferido($Url, $Hash, $Arquivo, $Tamanho) {
   if ((Test-Path -LiteralPath $Arquivo) -and (Get-FileHash -LiteralPath $Arquivo -Algorithm SHA256).Hash -eq $Hash) {
-    Write-Host "$(Split-Path $Arquivo -Leaf) já está no destino"
+    $nome = Split-Path $Arquivo -Leaf
+    Write-Host (Get-Frase "$nome já está no destino" "$nome is already at the destination")
     return
   }
-  $quanto = if ($Tamanho) { ' ({0:n1} GB, pode demorar)' -f ($Tamanho / 1e9) }
-  Write-Host "Baixando $(Split-Path $Url -Leaf)$quanto"
+  $quanto = if ($Tamanho) { (Get-Frase ' ({0:n1} GB, pode demorar)' ' ({0:n1} GB, this may take a while)') -f ($Tamanho / 1e9) }
+  Write-Host "$(Get-Frase 'Baixando' 'Downloading') $(Split-Path $Url -Leaf)$quanto"
   # Só ganha o nome final depois de conferido, para nunca sobrar um arquivo cortado.
   $parcial = "$Arquivo.parcial"
   try {
     Invoke-Programa { curl.exe -fL --retry 5 --retry-all-errors -sS -o $parcial $Url }
-    if ($LASTEXITCODE) { throw "Falha ao baixar $Url" }
-    if ((Get-FileHash -LiteralPath $parcial -Algorithm SHA256).Hash -ne $Hash) { throw "O arquivo baixado não confere com o esperado: $Url" }
+    if ($LASTEXITCODE) { throw (Get-Frase "Falha ao baixar $Url" "Failed to download $Url") }
+    if ((Get-FileHash -LiteralPath $parcial -Algorithm SHA256).Hash -ne $Hash) { throw (Get-Frase "O arquivo baixado não confere com o esperado: $Url" "The downloaded file does not match the expected one: $Url") }
     Move-Item -LiteralPath $parcial $Arquivo -Force
   } finally { if (Test-Path -LiteralPath $parcial) { Remove-Item -LiteralPath $parcial } }
 }
 
 $raiz = Split-Path $PSScriptRoot
 if (-not $Exe -and -not (Get-Command cargo -ErrorAction SilentlyContinue)) {
-  throw 'Não encontrei o Rust. Instale por https://rustup.rs e abra um terminal novo.'
+  throw (Get-Frase 'Não encontrei o Rust. Instale por https://rustup.rs e abra um terminal novo.' 'Rust not found. Install it from https://rustup.rs and open a new terminal.')
 }
 if (-not (Test-Path -LiteralPath $Destino)) { New-Item -ItemType Directory $Destino | Out-Null }
 $Destino = (Resolve-Path -LiteralPath $Destino).ProviderPath
-if ($Destino.TrimEnd('\') -eq $raiz) { throw 'O destino não pode ser a pasta do projeto. Use uma subpasta, por exemplo dist.' }
+if ($Destino.TrimEnd('\') -eq $raiz) { throw (Get-Frase 'O destino não pode ser a pasta do projeto. Use uma subpasta, por exemplo dist.' 'The destination cannot be the project folder. Use a subfolder, for example dist.') }
 if (Get-Process Pandora, llama-server -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -and $_.Path.StartsWith($Destino.TrimEnd('\') + '\', 'OrdinalIgnoreCase') }) {
-  throw 'A Pandora está aberta nesse destino. Clique em Encerrar e rode o script de novo.'
+  throw (Get-Frase 'A Pandora está aberta nesse destino. Clique em Encerrar e rode o script de novo.' 'Pandora is open at that destination. Click Quit and run the script again.')
 }
 # Sobras de uma cópia ou de um download interrompidos; só dos arquivos desta vez.
 function Clear-Parcial($Nome) {
@@ -89,13 +94,13 @@ $arquivos = @()
 $tamanhos = @()
 if ($Modelo) {
   $arquivos = @(Get-Item -LiteralPath $Modelo)
-  if ($arquivos[0].PSIsContainer) { throw 'Em -Modelo, indique o arquivo .gguf, não a pasta.' }
+  if ($arquivos[0].PSIsContainer) { throw (Get-Frase 'Em -Modelo, indique o arquivo .gguf, não a pasta.' 'In -Modelo, give the .gguf file, not the folder.') }
   # De um modelo dividido, leva todas as partes.
   if ($arquivos[0].Name -match '^(.+)-\d{5}-of-(\d{5})\.gguf$') {
     $partes = '^' + [regex]::Escape($Matches[1]) + '-\d{5}-of-' + $Matches[2] + '\.gguf$'
     $total = [int]$Matches[2]
     $arquivos = @(Get-ChildItem -LiteralPath $arquivos[0].DirectoryName -File | Where-Object { $_.Name -match $partes })
-    if ($arquivos.Count -ne $total) { throw "O modelo tem $total partes, mas só achei $($arquivos.Count)." }
+    if ($arquivos.Count -ne $total) { throw (Get-Frase "O modelo tem $total partes, mas só achei $($arquivos.Count)." "Found only $($arquivos.Count) of the model's $total parts.") }
   }
   # Já copiado: mesmo tamanho e data. Uma cópia cortada fica com outra data.
   $arquivos = @($arquivos | Where-Object {
@@ -112,9 +117,9 @@ if ($Modelo) {
 }
 $bytes = ($tamanhos | Measure-Object -Sum).Sum
 if ($volume.FileSystem -eq 'FAT32' -and ($tamanhos | Measure-Object -Maximum).Maximum -ge 4GB) {
-  throw 'O destino está em FAT32, que não aceita arquivos de 4 GB ou mais. Use exFAT ou um modelo menor.'
+  throw (Get-Frase 'O destino está em FAT32, que não aceita arquivos de 4 GB ou mais. Use exFAT ou um modelo menor.' 'The destination is formatted as FAT32, which does not accept files of 4 GB or more. Use exFAT or a smaller model.')
 }
-if ((Get-Volume -FilePath $Destino).SizeRemaining -lt $bytes + 100MB) { throw 'Não há espaço livre suficiente no destino.' }
+if ((Get-Volume -FilePath $Destino).SizeRemaining -lt $bytes + 100MB) { throw (Get-Frase 'Não há espaço livre suficiente no destino.' 'There is not enough free space at the destination.') }
 
 if (-not $Exe) {
   Push-Location $raiz
@@ -127,7 +132,7 @@ if (-not $Exe) {
     [Console]::OutputEncoding = [Text.Encoding]::UTF8 # o cargo escreve caminhos com acento em UTF-8
     # O caminho do executável vem do próprio cargo, que respeita CARGO_TARGET_DIR.
     $saida = Invoke-Programa { cargo build --release --config $ajuste --message-format=json-render-diagnostics }
-    if ($LASTEXITCODE) { throw 'A compilação falhou. Confira se as ferramentas de C++ do Visual Studio estão instaladas.' }
+    if ($LASTEXITCODE) { throw (Get-Frase 'A compilação falhou. Confira se as ferramentas de C++ do Visual Studio estão instaladas.' 'The build failed. Check that the Visual Studio C++ tools are installed.') }
     $Exe = ($saida | ConvertFrom-Json | Where-Object executable | Select-Object -Last 1).executable
   } finally {
     [Console]::OutputEncoding = $codificacao
@@ -157,10 +162,10 @@ $vc = Get-ChildItem "$env:ProgramFiles\Microsoft Visual Studio\*\*\VC\Redist\MSV
 if ($vc) {
   # Com uma versão anterior a esta, o motor fecha assim que abre.
   $v = (Get-Item (Join-Path $vc.FullName 'msvcp140.dll')).VersionInfo.FileVersionRaw
-  if ($v -lt [version]'14.40') { throw "O Visual C++ encontrado é o $v e o motor precisa do 14.40 ou mais novo. Atualize o Visual Studio." }
+  if ($v -lt [version]'14.40') { throw (Get-Frase "O Visual C++ encontrado é o $v e o motor precisa do 14.40 ou mais novo. Atualize o Visual Studio." "Found Visual C++ $v, but the engine needs 14.40 or newer. Update Visual Studio.") }
   foreach ($d in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') { Copy-Item (Join-Path $vc.FullName $d) $pastaMotor -Force }
 } else {
-  Write-Warning 'Não achei as DLLs do Visual C++. A Pandora só vai abrir em PCs que já as tenham.'
+  Write-Warning (Get-Frase 'Não achei as DLLs do Visual C++. A Pandora só vai abrir em PCs que já as tenham.' 'Visual C++ DLLs not found. Pandora will only open on PCs that already have them.')
 }
 
 Copy-Item $Exe (Join-Path $Destino 'Pandora.exe') -Force
@@ -185,7 +190,7 @@ if ($Destino -eq [IO.Path]::GetPathRoot($Destino) -and -not (Test-Path -LiteralP
 }
 
 foreach ($a in $arquivos) {
-  Write-Host "Copiando $($a.Name)"
+  Write-Host "$(Get-Frase 'Copiando' 'Copying') $($a.Name)"
   $final = Join-Path $pastaModelos $a.Name
   try {
     Copy-Item -LiteralPath $a.FullName "$final.parcial" -Force
@@ -195,4 +200,4 @@ foreach ($a in $arquivos) {
 if ($BaixarModelo -and -not $Modelo) {
   foreach ($p in $padrao) { Save-Conferido $p.Url $p.Hash (Join-Path $pastaModelos (Split-Path $p.Url -Leaf)) $p.Tamanho }
 }
-Write-Host "Pronto. Abra $(Join-Path $Destino 'Pandora.exe')"
+Write-Host "$(Get-Frase 'Pronto. Abra' 'Done. Open') $(Join-Path $Destino 'Pandora.exe')"

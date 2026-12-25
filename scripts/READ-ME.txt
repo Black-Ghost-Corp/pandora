@@ -1,6 +1,7 @@
 PANDORA
 An AI chat that runs on your own computer, with no internet.
-The app's screens are in Portuguese for now. The words you need are below.
+The screens are in Portuguese if your Windows is, and in English otherwise. To
+switch, click the button with the globe, at the bottom left.
 
 BEFORE THE FIRST TIME
 If the "modelos" (models) folder is empty, the AI file is missing. Download a
@@ -11,7 +12,7 @@ HOW TO USE IT
 1. Open Pandora.exe, in this folder. Windows may show it as just "Pandora".
 2. The chat opens in a browser window. The model takes a while to load from the
    USB stick; you can start typing right away.
-3. To quit, click "Encerrar" (Quit) and only then remove the USB stick.
+3. To quit, click "Quit" and only then remove the USB stick.
 
 Closed the chat by accident? Open Pandora.exe again.
 
